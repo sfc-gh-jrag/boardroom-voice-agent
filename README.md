@@ -45,6 +45,21 @@ Open the URL and sign in with a user that has the role from `config.env` (the de
 
 **Turn on voice later:** once the account has `openai-gpt-live-1`, run `snow sql -c <connection> -f .build/snowflake/voice_grants.sql`.
 
+### No-admin deploy (Snowhouse, or any account where you can't use ACCOUNTADMIN)
+
+Like the Member Decision Lab Snowhouse target: everything goes into schemas you create in a shared database, owned by your own role, on an existing warehouse. Nothing is created at account level (no role, warehouse, database or grants).
+
+```bash
+cp config.snowhouse.example.env config.snowhouse.env   # set SCHEMA_PREFIX to your own, e.g. ABC_SNOWY
+CONFIG=config.snowhouse.env ./deploy.sh
+```
+
+- Creates `TEMP.<PREFIX>_OPS`, `TEMP.<PREFIX>_PAYER` and `TEMP.<PREFIX>_DOCS`; the app is `TEMP.<PREFIX>_OPS.SNOWY_EXEC_ROOM`.
+- Your role (`SALES_ENGINEER` on Snowhouse) needs to be able to create schemas in the database; deploy.sh checks first.
+- Voice uses the account's existing AI Gateway access (on Snowhouse, `PUBLIC` has USAGE on gateway `SNOWFLAKE`).
+- If the connection signs in through a browser (OAuth), run deploy.sh from your own terminal so the sign-in window can open.
+- Remove it with `CONFIG=config.snowhouse.env ./teardown.sh`: it drops only those three schemas.
+
 ## Voice model access (Private Preview)
 
 **Status as of 2026-12-15, when this project was built:** `openai-gpt-live-1` is in **Private Preview**. It is not in the public Snowflake documentation, and accounts must be enabled one by one. A public-preview launch is being tracked internally; check the status before you rely on this section. It runs on Azure US, so the account needs cross-region inference.
