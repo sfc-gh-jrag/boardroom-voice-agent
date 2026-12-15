@@ -1391,6 +1391,9 @@ class VoiceCall {
       if (this.lastUserAddressed) archQuestion(text);
       if (!this.lastUserAddressed) line?.classList.add("ignored");
       turns.push({ role: "user", text: `${speaker}: ${text}` });
+      // "Open it", "page two", "close it": the voice model sometimes says "opening it" without
+      // delegating, so the page viewer acts on the words directly whenever a document is cited.
+      if (this.lastUserAddressed) docVoiceCommand(text);
       // One writer per turn: the early preview may fill the wait, but never lands after the turn's answer.
       const gen = (this.turnGen = (this.turnGen ?? 0) + 1);
       if (this.lastUserAddressed) {
@@ -1731,6 +1734,37 @@ function openDoc(c, page = c.page) {
 $("doc-prev").onclick = () => docView && openDoc(docView.c, docView.page - 1);
 $("doc-next").onclick = () => docView && openDoc(docView.c, docView.page + 1);
 $("doc-close").onclick = () => $("doc-dialog").close();
+
+// A document word with an open verb ("open the policy", "show me the page"), or a short "open it" / "pull that up".
+const DOC_OPEN = /\b(open|pull up|bring up|show me|show us|go to|turn to|flip to|take me to)\b.*\b(document|doc|source|citation|page|contract|policy|playbook|agreement|exhibit|procedure)\b/;
+const DOC_OPEN_IT = /\b(open|pull up|bring up) (it|that|this)\b|\b(pull|bring) (it|that) up\b/;
+const DOC_CLOSE = /\b(close|hide|dismiss|put away)\b.*\b(it|that|this|document|doc|source|page|viewer|contract|policy|playbook|agreement)\b/;
+const PAGE_WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
+/** Voice commands for the page viewer, run in the browser (only once a document is cited). */
+function docVoiceCommand(text) {
+  if (!openSources.length) return false;
+  const q = text.toLowerCase();
+  const open = $("doc-dialog").open;
+  if (DOC_CLOSE.test(q)) {
+    if (open) $("doc-dialog").close();
+    return open;
+  }
+  const pageM = /\bpage (\d+|one|two|three|four|five|six)\b/.exec(q);
+  const step = /\bnext page\b/.test(q) ? 1 : /\b(previous|prior|last) page\b/.test(q) ? -1 : 0;
+  if (step && open && docView) {
+    const p = docView.page + step;
+    if (p >= 1 && p <= docView.c.pageCount) openDoc(docView.c, p);
+    return true;
+  }
+  const openIt = DOC_OPEN_IT.test(q) && q.split(/\s+/).length <= 8;
+  if (!DOC_OPEN.test(q) && !openIt && !pageM) return false;
+  // Which cited document: one named by a word in its title ("the contract"), else the first.
+  const named = openSources.find((s) => s.title.toLowerCase().split(/\W+/).some((w) => w.length > 5 && q.includes(w)));
+  const c = named ?? (open && docView ? docView.c : openSources[0]);
+  const page = pageM ? (/^\d+$/.test(pageM[1]) ? Number(pageM[1]) : PAGE_WORDS[pageM[1]]) : c.page;
+  openDoc(c, Math.min(Math.max(1, page), c.pageCount));
+  return true;
+}
 $("doc-dialog").addEventListener("click", (e) => e.target === $("doc-dialog") && $("doc-dialog").close());
 
 // ---------- refresh data: roll the demo data forward so the latest day is today ----------
