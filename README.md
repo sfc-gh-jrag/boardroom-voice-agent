@@ -58,6 +58,8 @@ CONFIG=config.snowhouse.env ./deploy.sh
 - Your role (`SALES_ENGINEER` on Snowhouse) needs to be able to create schemas in the database; deploy.sh checks first.
 - Voice uses the account's existing AI Gateway access (on Snowhouse, `PUBLIC` has USAGE on gateway `SNOWFLAKE`).
 - If the connection signs in through a browser (OAuth), run deploy.sh from your own terminal so the sign-in window can open.
+- `LOW_COST=yes`: no background compute besides the app. Refresh data is hidden and turned off on the server, the warehouse keep-alive is off, and search indexing is suspended once the documents are loaded (search still answers). The data stays at the date of the deploy.
+- `SHARE_WITH_ROLE=PUBLIC`: grants USAGE on the app and its schema (and on the database when your role can).
 - Remove it with `CONFIG=config.snowhouse.env ./teardown.sh`: it drops only those three schemas.
 
 ## Voice model access (Private Preview)

@@ -68,13 +68,16 @@ const out = { status: "refreshed", from: dataThrough, to: target, shiftedDays: n
 
 // 1. Tables: shift every date/timestamp column; clear the room tables. One transaction.
 if (nData > 0) {
-  const cols = run(
-    "SELECT c.TABLE_SCHEMA, c.TABLE_NAME, LISTAGG('\"' || c.COLUMN_NAME || '\"', ',') WITHIN GROUP (ORDER BY c.ORDINAL_POSITION) " +
-    "FROM VOICE_EXEC_ROOM.INFORMATION_SCHEMA.COLUMNS c JOIN VOICE_EXEC_ROOM.INFORMATION_SCHEMA.TABLES t ON t.TABLE_SCHEMA = c.TABLE_SCHEMA AND t.TABLE_NAME = c.TABLE_NAME " +
-    "WHERE c.TABLE_SCHEMA IN ('OPS','PAYER') AND t.TABLE_TYPE = 'BASE TABLE' AND c.DATA_TYPE IN ('DATE','TIMESTAMP_NTZ') " +
-    "AND c.TABLE_NAME NOT IN ('ROOM_SESSIONS','ROOM_TRANSCRIPT','ROOM_DECISIONS','ACTION_ITEMS','DEMO_CLOCK') GROUP BY 1,2 ORDER BY 1,2");
+  // One schema at a time, with equality filters: fast even when the database is shared by many schemas.
   const work = [];
-  while (cols.next()) work.push([cols.getColumnValue(1), cols.getColumnValue(2), cols.getColumnValue(3)]);
+  for (const s of ["OPS", "PAYER"]) {
+    const cols = run(
+      "SELECT c.TABLE_SCHEMA, c.TABLE_NAME, LISTAGG('\"' || c.COLUMN_NAME || '\"', ',') WITHIN GROUP (ORDER BY c.ORDINAL_POSITION) " +
+      "FROM VOICE_EXEC_ROOM.INFORMATION_SCHEMA.COLUMNS c JOIN VOICE_EXEC_ROOM.INFORMATION_SCHEMA.TABLES t ON t.TABLE_SCHEMA = c.TABLE_SCHEMA AND t.TABLE_NAME = c.TABLE_NAME " +
+      "WHERE c.TABLE_SCHEMA = ? AND t.TABLE_SCHEMA = ? AND t.TABLE_TYPE = 'BASE TABLE' AND c.DATA_TYPE IN ('DATE','TIMESTAMP_NTZ') " +
+      "AND c.TABLE_NAME NOT IN ('ROOM_SESSIONS','ROOM_TRANSCRIPT','ROOM_DECISIONS','ACTION_ITEMS','DEMO_CLOCK') GROUP BY 1,2 ORDER BY 1,2", [s, s]);
+    while (cols.next()) work.push([cols.getColumnValue(1), cols.getColumnValue(2), cols.getColumnValue(3)]);
+  }
   run("BEGIN");
   try {
     for (const [s, t, list] of work) {

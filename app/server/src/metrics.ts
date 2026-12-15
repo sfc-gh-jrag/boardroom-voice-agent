@@ -129,6 +129,7 @@ let lastActive = 0;
 let keepaliveTimer: NodeJS.Timeout | undefined;
 /** Note room activity; while any room is active, keep VOICE_ROOM_WH from suspending. */
 export function touchActivity(config: Config, auth: AuthFn, log: (msg: string, fields: Record<string, unknown>) => void): void {
+  if (!config.warehouseKeepalive) return;
   lastActive = Date.now();
   if (keepaliveTimer) return;
   keepaliveTimer = setInterval(() => {

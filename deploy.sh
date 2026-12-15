@@ -68,8 +68,15 @@ if [[ "$ADMIN" == no ]]; then
   done
   rm -f .build/snowflake/voice_grants.sql
   left=$(grep -n -E '^\s*(USE ROLE|CREATE ROLE|CREATE WAREHOUSE|ALTER WAREHOUSE|CREATE DATABASE|GRANT|REVOKE|ALTER ACCOUNT)\b|run\("GRANT' .build/snowflake/*.sql || true)
-  [[ -z "$left" ]] || die "admin statements left in no-admin render:
+  [[ "$left" == "" ]] || die "admin statements left in no-admin render:
 $left"
+fi
+# Low cost: no background compute besides the app itself. The app's Refresh data action
+# and warehouse keep-alive are turned off, and search indexing is suspended after the build.
+LOW_COST=${LOW_COST:-no}
+if [[ "$LOW_COST" == yes ]]; then
+  perl -0pi -e 's/(  - name: HOST\n    value: 0\.0\.0\.0\n)/$1  - name: DATA_REFRESH\n    value: "off"\n  - name: WAREHOUSE_KEEPALIVE\n    value: "off"\n/' .build/app/app.yml
+  grep -q "DATA_REFRESH" .build/app/app.yml || die "could not add the low-cost settings to app.yml"
 fi
 [[ "$MODE" == "--render" ]] && { echo "Done. See .build/"; exit 0; }
 
@@ -118,18 +125,40 @@ if [[ "$MODE" != "--app-only" ]]; then
   say "Documents: load PDFs and build Cortex Search"
   "${PY[@]}" .build/documents/load_documents.py --connection "$SNOWFLAKE_CONNECTION"
   say "Documents: give each agent the search tool"
-  "${PY[@]}" .build/documents/attach_search_to_agents.py --connection "$SNOWFLAKE_CONNECTION"
+  SNOWSQL -f .build/snowflake/attach_search.sql | tail -3
+  # Admin mode: the app role needs USAGE on the re-created agents.
+  [[ "$ADMIN" == yes ]] && SNOWSQL -q "USE ROLE ACCOUNTADMIN; GRANT USAGE ON AGENT $DATABASE.OPS.HOSPITAL_OPS_AGENT TO ROLE $ROLE; GRANT USAGE ON AGENT $DATABASE.PAYER.PAYER_EXEC_AGENT TO ROLE $ROLE" >/dev/null
 
   # --- 6. Roll the demo data to today -----------------------------------------
   say "Moving demo data to today"
   SNOWSQL -q "${ASADMIN}CALL $DATABASE.${SCHEMA_PREFIX:+${SCHEMA_PREFIX}_}OPS.REFRESH_DEMO_DATA('')" | tail -3
+  if [[ "$LOW_COST" == yes ]]; then
+    # Documents never change after the build: stop the daily index refresh (search still answers).
+    say "Low cost: suspending search indexing"
+    DOCS_SCHEMA="$DATABASE.${SCHEMA_PREFIX:+${SCHEMA_PREFIX}_}DOCS"
+    SNOWSQL -q "ALTER CORTEX SEARCH SERVICE $DOCS_SCHEMA.DOCS_SEARCH_PROVIDER SUSPEND INDEXING; ALTER CORTEX SEARCH SERVICE $DOCS_SCHEMA.DOCS_SEARCH_PAYER SUSPEND INDEXING" >/dev/null
+  fi
 fi
 
 # --- 7. The app ---------------------------------------------------------------
 say "Deploying the app ($DATABASE.${SCHEMA_PREFIX:+${SCHEMA_PREFIX}_}OPS.$APP_NAME); the first deploy takes a few minutes"
 (cd .build/app && snow app deploy -c "$SNOWFLAKE_CONNECTION" --role "$ROLE") | tail -3
 
+# --- 8. Share (optional): another role can open and use the app ----------------
+# The app runs with its owner's rights, so users need only USAGE on the app and its parents.
+SHARE_WITH_ROLE=${SHARE_WITH_ROLE:-}
+if [[ -n "$SHARE_WITH_ROLE" ]]; then
+  [[ "$SHARE_WITH_ROLE" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || die "SHARE_WITH_ROLE must be a plain role name"
+  APP_SCHEMA="$DATABASE.${SCHEMA_PREFIX:+${SCHEMA_PREFIX}_}OPS"
+  say "Sharing the app with role $SHARE_WITH_ROLE"
+  SNOWSQL -q "${ASADMIN}GRANT USAGE ON SCHEMA $APP_SCHEMA TO ROLE $SHARE_WITH_ROLE; GRANT USAGE ON APPLICATION SERVICE $APP_SCHEMA.$APP_NAME TO ROLE $SHARE_WITH_ROLE" >/dev/null
+  # A shared database (no-admin) is usually owned by someone else: users then reach it through their own roles.
+  SNOWSQL -q "${ASADMIN}GRANT USAGE ON DATABASE $DATABASE TO ROLE $SHARE_WITH_ROLE" >/dev/null 2>&1 \
+    || echo "Note: $ROLE can't grant USAGE on database $DATABASE; users need it through another role."
+fi
+
 say "Done"
 echo "Open the URL above (sign in with a user that has role $ROLE)."
 [[ "${VOICE:-}" == missing ]] && echo "Voice: not enabled on this account yet. Ask your account team to enable openai-gpt-live-1, then run: snow sql -c $SNOWFLAKE_CONNECTION -f .build/snowflake/voice_grants.sql"
-echo "Before each demo: Settings > Refresh data (moves the data to today), then Reset demo."
+if [[ "$LOW_COST" == yes ]]; then echo "Low cost: Refresh data is off in this app; the data stays at $(date +%Y-%m-%d)."
+else echo "Before each demo: Settings > Refresh data (moves the data to today), then Reset demo."; fi

@@ -685,6 +685,7 @@ export function createServer(svc: Services): http.Server {
             title: d.title,
             subtitle: d.subtitle,
             today: clock.today,
+            dataRefresh: svc.config.dataRefresh,
             dataRefreshedAt: clock.refreshedAt,
             dataShiftDays: clock.shiftDays,
             liveMetrics: rt.metrics.ready,
@@ -842,6 +843,7 @@ export function createServer(svc: Services): http.Server {
           return void res.end(png);
         }
         case "POST /api/refresh-data": {
+          if (!svc.config.dataRefresh) return sendJson(res, 403, { state: "off", message: "Data refresh is turned off for this deployment." });
           const body = await readJson(req);
           const date = typeof body.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.date) ? body.date : new Date().toISOString().slice(0, 10);
           if (refreshJob.state === "running") return sendJson(res, 202, { ...refreshJob });

@@ -1791,6 +1791,8 @@ const daysBehind = () => Math.round((Date.parse(`${localToday()}T12:00:00Z`) - D
 const longDate = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 function showDataStatus() {
   if (!config.today) return;
+  // Low-cost deployments turn data refresh off: keep the status, hide the action.
+  ui.refreshBtn.hidden = config.dataRefresh === false;
   const behind = daysBehind();
   ui.dataStatus.classList.toggle("stale", behind > 0);
   ui.dataStatus.textContent = behind > 0 ? `Data through ${longDate(config.today)}: ${behind} day${behind === 1 ? "" : "s"} behind today.` : `Data through ${longDate(config.today)}: current.`;

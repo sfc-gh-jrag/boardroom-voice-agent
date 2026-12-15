@@ -34,6 +34,10 @@ export type Config = {
   noteModel: string;
   /** The demo's fixed "today" (ISO date). */
   today: string;
+  /** "Refresh data" (rolls every demo date forward). DATA_REFRESH=off turns it off for low-cost deployments. */
+  dataRefresh: boolean;
+  /** Keep the warehouse warm while a room is active. WAREHOUSE_KEEPALIVE=off turns it off. */
+  warehouseKeepalive: boolean;
 };
 
 export const SPCS_TOKEN_FILE = "/snowflake/session/token";
@@ -77,6 +81,8 @@ export function loadConfig(
     role: objectName(env, "SNOWFLAKE_ROLE", "VOICE_ROOM_ROLE"),
     noteModel: env.NOTE_MODEL?.trim() || "claude-haiku-4-5",
     today: env.DEMO_TODAY?.trim() || "2026-12-04",
+    dataRefresh: env.DATA_REFRESH?.trim().toLowerCase() !== "off",
+    warehouseKeepalive: env.WAREHOUSE_KEEPALIVE?.trim().toLowerCase() !== "off",
   };
 }
 
