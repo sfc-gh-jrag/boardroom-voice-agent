@@ -1,0 +1,9 @@
+config.env
+.env*
+.build/
+node_modules/
+dist/
+output/
+__pycache__/
+snowflake.log
+.DS_Store

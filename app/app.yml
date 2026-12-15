@@ -1,0 +1,37 @@
+version: 2
+
+# Owner = the deploying role (fixed at creation). Deploy with:
+#   snow app deploy -c hcls_demo --role VOICE_ROOM_ROLE
+name: VOICE_EXEC_ROOM_APP2
+database: VOICE_EXEC_ROOM
+schema: OPS
+query_warehouse: VOICE_ROOM_WH
+runtime: node
+
+label: Snowy Exec Room
+description: Voice exec-room assistant (Cortex Agents + typed fallback)
+
+ignore:
+  - node_modules
+  - .env*
+  - dist
+  - output
+  - .git
+  - snowflake.log
+
+environment_variables:
+  - name: SNOWFLAKE_WAREHOUSE
+    value: VOICE_ROOM_WH
+  - name: SNOWFLAKE_ROLE
+    value: "off"
+  - name: HOST
+    value: 0.0.0.0
+
+install:
+  commands:
+    - ["npm", "ci", "--include=dev"]
+build:
+  commands:
+    - ["npm", "run", "build"]
+run:
+  command: ["npm", "start"]

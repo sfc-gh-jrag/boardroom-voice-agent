@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Snowy · Executive Operations Room</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="icon" href="/Snowflake_Icon.png" />
+  </head>
+  <body data-state="idle" data-orb="idle">
+    <header class="top">
+      <div class="brand">
+        <img src="/Snowflake_Icon.png" alt="Snowflake" class="logo" />
+        <div>
+          <h1>Snowy</h1>
+          <p class="sub"><span id="subtitle">Executive operations room</span> · <span id="today"></span></p>
+        </div>
+      </div>
+      <div class="tabs" role="tablist" aria-label="View">
+        <button type="button" id="tab-stage" role="tab" aria-selected="true" aria-controls="view-stage" title="The room screen (T)">Stage</button>
+        <button type="button" id="tab-how" role="tab" aria-selected="false" aria-controls="view-how" title="Live pipeline lanes from real traces (T)">How did Snowy do that?</button>
+      </div>
+      <div id="domain" class="segmented" role="group" aria-label="Room">
+        <button type="button" data-domain="provider" aria-pressed="true" title="Hospital system: executive operations room">Provider</button>
+        <button type="button" data-domain="payer" aria-pressed="false" title="Cascadia Health Plan: executive QBR">Payer</button>
+      </div>
+      <div class="controls">
+        <span id="status" class="status">Ready</span>
+        <button id="call" type="button" class="secondary">Start voice</button>
+        <button id="ptt" type="button" class="ptt" disabled title="Mute the room mic (or press M)">Mute</button>
+        <span class="hsep" aria-hidden="true"></span>
+        <button type="button" class="secondary hbtn" data-drawer="transcript" title="Transcript (R)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 10h16M4 15h10M4 20h7" /></svg><span>Transcript</span></button>
+        <button type="button" class="secondary hbtn" data-drawer="actions" title="Action items (I)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l2 2 4-4M4 16l2 2 4-4M13 7h7M13 16h7" /></svg><span>Actions</span><b id="act-badge" class="badge" hidden>0</b></button>
+        <button type="button" class="secondary hbtn" data-drawer="questions" title="Sample questions (Q)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01" /></svg><span>Questions</span></button>
+        <div class="settings">
+          <button id="settings-btn" type="button" class="secondary hbtn" aria-expanded="false" aria-controls="settings-pop" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" /></svg><span>Settings</span></button>
+          <div id="settings-pop" class="settings-pop" hidden>
+            <label title="Mic stays on during a call; Snowy answers only when addressed as 'Snowy'"><input type="checkbox" id="handsfree" checked /> Hands-free</label>
+            <label title="Only send turns that start with 'Hey Snowy' to Snowy"><input type="checkbox" id="wake" checked /> Wake word</label>
+            <label title="Read typed answers aloud with the browser voice"><input type="checkbox" id="speak" /> Speak typed answers</label>
+            <button id="reset" type="button" class="secondary" title="Clear the room and start a new session">Reset demo</button>
+            <div id="data-status" class="data-status" role="status"></div>
+            <button id="refresh-data" type="button" class="secondary" title="Roll the demo data forward so the latest day is today">Refresh data</button>
+          </div>
+        </div>
+        <button id="theme" type="button" class="secondary icon" aria-label="Toggle dark mode" title="Light / dark">Dark</button>
+      </div>
+    </header>
+
+    <main class="views">
+    <div id="view-stage" class="view room" role="tabpanel" aria-labelledby="tab-stage">
+      <section class="canvas-wrap" aria-label="Room screen">
+        <div class="ctag" id="ctag"></div>
+        <div id="canvas" class="canvas"></div>
+      </section>
+
+      <footer class="bar" aria-label="Snowy">
+        <div class="bar-left">
+          <button id="ask-toggle" type="button" class="ask-toggle" title="Type a question" aria-label="Type a question" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2" /><path d="M6 10h.01M9 10h.01M12 10h.01M15 10h.01M18 10h.01M7 14h10" /></svg></button>
+          <p id="cap-you" class="capline you"><span class="who">YOU</span><span id="cap-you-t"></span></p>
+          <div id="micdiag" class="micdiag" hidden title="Mic input level"><span id="mic-badge" class="mic-badge" hidden>MUTED</span><span class="mic-meter"><span id="mic-level"></span></span><span id="mic-device" class="mic-device"></span></div>
+          <form id="ask" class="bar-ask" autocomplete="off" hidden>
+            <input id="q" type="text" placeholder="Type a question, e.g. How's ED boarding at West campus this week?" aria-label="Typed question" />
+            <button type="submit">Ask</button>
+          </form>
+        </div>
+        <div class="snowy" aria-hidden="true">
+          <div class="mascot" id="mascot">
+            <svg viewBox="0 0 160 130" width="160" height="130" role="img" aria-label="Snowy the penguin">
+              <defs>
+                <linearGradient id="pg-body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#29B5E8" /><stop offset="1" stop-color="#1E6FB8" /></linearGradient>
+              </defs>
+              <g class="p-rings" fill="none" stroke="#7fd3f2" stroke-width="3" stroke-linecap="round">
+                <path class="r1" d="M112 34 q6 8 0 16" /><path class="r2" d="M119 28 q10 14 0 28" /><path class="r3" d="M126 22 q14 20 0 40" />
+              </g>
+              <g class="p-bubble" stroke="#29B5E8" stroke-width="1.5">
+                <circle cx="104" cy="30" r="3" fill="#fff" opacity=".8" /><circle cx="111" cy="20" r="4.5" fill="#fff" opacity=".9" />
+                <rect x="112" y="0" width="44" height="22" rx="11" fill="#fff" />
+                <circle class="d1" cx="124" cy="11" r="3" fill="#1E6FB8" stroke="none" /><circle class="d2" cx="134" cy="11" r="3" fill="#1E6FB8" stroke="none" /><circle class="d3" cx="144" cy="11" r="3" fill="#1E6FB8" stroke="none" />
+              </g>
+              <g class="p-sparkle" fill="#ffd34d"><path d="M140 52 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3z" /><path d="M128 40 l1.5 4 4 1.5 -4 1.5 -1.5 4 -1.5 -4 -4 -1.5 4 -1.5z" /></g>
+              <g class="p-all">
+                <g class="p-feet" fill="#F59A23"><ellipse cx="66" cy="124" rx="11" ry="5" /><ellipse cx="94" cy="124" rx="11" ry="5" /></g>
+                <g class="p-flip-l"><path d="M50 66 q-16 18 -12 40 q10 -6 16 -20z" fill="#1E6FB8" /></g>
+                <g class="p-body">
+                  <ellipse cx="80" cy="88" rx="32" ry="36" fill="url(#pg-body)" />
+                  <ellipse cx="80" cy="94" rx="21" ry="27" fill="#fff" />
+                </g>
+                <g class="p-head">
+                  <circle cx="80" cy="44" r="27" fill="url(#pg-body)" />
+                  <path d="M60 48 q0 -16 12 -14 q8 2 8 8 q0 -6 8 -8 q12 -2 12 14 q0 16 -20 18 q-20 -2 -20 -18z" fill="#fff" />
+                  <g class="p-eyes" fill="#0b1b2b">
+                    <circle class="eye" cx="71" cy="45" r="4" /><circle class="eye" cx="89" cy="45" r="4" />
+                    <circle cx="72.3" cy="43.5" r="1.3" fill="#fff" /><circle cx="90.3" cy="43.5" r="1.3" fill="#fff" />
+                  </g>
+                  <g class="p-lids" fill="#fff"><rect class="lid" x="66" y="40" width="10" height="10" /><rect class="lid" x="84" y="40" width="10" height="10" /></g>
+                  <g class="p-brows" stroke="#0b1b2b" stroke-width="2.2" stroke-linecap="round" fill="none"><path d="M66 35 q5 -4 10 -1" /><path d="M84 34 q5 -3 10 1" /></g>
+                  <ellipse cx="64" cy="54" rx="4" ry="2.4" fill="#ff9fb3" opacity=".6" /><ellipse cx="96" cy="54" rx="4" ry="2.4" fill="#ff9fb3" opacity=".6" />
+                  <path class="p-beak-lo" d="M73 54 q7 7 14 0z" fill="#d97a10" />
+                  <path class="p-beak-up" d="M72 52 q8 -5 16 0 q-8 6 -16 0z" fill="#F59A23" />
+                </g>
+                <g class="p-flip-r">
+                  <path d="M110 66 q16 18 12 40 q-10 -6 -16 -20z" fill="#1E6FB8" />
+                  <g class="p-mag"><circle cx="122" cy="96" r="8" fill="rgba(191,238,255,.5)" stroke="#e8f6ff" stroke-width="3" /><path d="M116 102 l-7 8" stroke="#e8f6ff" stroke-width="4" stroke-linecap="round" /></g>
+                </g>
+                <g class="p-clip">
+                  <rect x="64" y="84" width="32" height="38" rx="3" fill="#c98a4b" /><rect x="68" y="90" width="24" height="29" rx="2" fill="#fff" />
+                  <rect x="74" y="81" width="12" height="6" rx="2" fill="#8aa0b4" />
+                  <path class="p-scribble" d="M71 97 h17 M71 103 h13" stroke="#8aa0b4" stroke-width="2" stroke-linecap="round" />
+                  <path class="p-check" d="M72 111 l4 4 9 -9" fill="none" stroke="#1faa59" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+                </g>
+              </g>
+            </svg>
+          </div>
+          <div class="wave"><span></span><span></span><span></span><span></span><span></span></div>
+          <div class="stlabel" id="orb-label">idle</div>
+        </div>
+        <p class="capline snowy-cap"><span class="who">SNOWY</span><span id="answer" class="answer"></span></p>
+      </footer>
+
+      <div id="sources" class="sources" hidden></div>
+      <div id="scrim" class="scrim" hidden></div>
+      <aside id="drawer-transcript" class="drawer" aria-label="Transcript" aria-hidden="true">
+        <div class="panel-head"><h2>Transcript</h2><span class="meta" id="session"></span><button type="button" class="link dclose">Close · Esc</button></div>
+        <div id="transcript" class="transcript" aria-live="polite">
+          <p class="empty">Ask by voice ("Hey Snowy, ...") or type a question.</p>
+        </div>
+      </aside>
+      <aside id="drawer-actions" class="drawer" aria-label="Action items" aria-hidden="true">
+        <div class="panel-head"><h2>Action items</h2><button id="wrapup" type="button">Wrap up</button><button type="button" class="link dclose">Close · Esc</button></div>
+        <div class="dscroll">
+          <ul id="actions" class="actions"><li class="empty">None yet. Try "Snowy, assign the CNO a falls huddle by Friday."</li></ul>
+          <div id="decisions-wrap" hidden>
+            <h3>Decisions</h3>
+            <ul id="decisions" class="decisions"></ul>
+            <p id="summary" class="summary"></p>
+          </div>
+        </div>
+      </aside>
+      <aside id="drawer-questions" class="drawer" aria-label="Sample questions" aria-hidden="true">
+        <div class="panel-head"><h2>Sample questions</h2><button type="button" class="link dclose">Close · Esc</button></div>
+        <div class="dscroll samples"><div id="sample-groups" class="groups"></div></div>
+      </aside>
+    </div>
+    <div id="view-how" class="view how off" role="tabpanel" aria-labelledby="tab-how" aria-hidden="true">
+      <section class="pnl lanes-pnl">
+        <h3>Pipeline lanes <span class="how-domain" id="how-domain"></span><em id="how-cur">—</em></h3>
+        <div id="how-lanes" class="how-lanes"></div>
+      </section>
+      <section class="pnl log-pnl">
+        <h3>Live event log <em id="how-logcount"></em></h3>
+        <div id="how-log" class="how-log"><p class="empty">Ask a question to see each hop, newest first.</p></div>
+      </section>
+      <section class="pnl wf-pnl">
+        <h3>Waterfall · measured timings <em id="how-wftot"></em></h3>
+        <div id="how-chips" class="how-chips"></div>
+        <div id="how-wf" class="waterfall how-wf"></div>
+      </section>
+      <div class="how-foot">
+        <div class="gov"><b>GOVERNANCE</b><span id="how-gov"></span></div>
+        <form id="arch-ask" class="ask" autocomplete="off">
+          <input id="arch-q" type="text" placeholder="Ask while watching the pipeline…" aria-label="Typed question (How view)" />
+          <button type="submit">Ask</button>
+        </form>
+      </div>
+    </div>
+    </main>
+    <dialog id="reset-dialog" class="reset-dialog">
+      <form method="dialog">
+        <h3>Reset the demo?</h3>
+        <p>Ends the voice call, clears the transcript, canvas, action items and decisions, and starts a new session.</p>
+        <label><input type="checkbox" id="reset-all" /> Also clear all demo history</label>
+        <div class="dialog-actions">
+          <button value="cancel" type="submit" class="secondary">Cancel</button>
+          <button value="ok" type="submit">Reset</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="doc-dialog" class="doc-dialog">
+      <div class="doc-head">
+        <div><div id="doc-title" class="doc-title"></div><div id="doc-meta" class="doc-meta"></div></div>
+        <div class="doc-nav">
+          <button id="doc-prev" type="button" class="secondary" aria-label="Previous page">&lsaquo;</button>
+          <button id="doc-next" type="button" class="secondary" aria-label="Next page">&rsaquo;</button>
+          <button id="doc-close" type="button" class="secondary">Close</button>
+        </div>
+      </div>
+      <div class="doc-body">
+        <div id="doc-page" class="doc-page"></div>
+        <aside class="doc-side"><h4>Cited passage</h4><p id="doc-snippet"></p></aside>
+      </div>
+    </dialog>
+    <dialog id="refresh-dialog" class="reset-dialog">
+      <form method="dialog">
+        <h3>Refresh the data?</h3>
+        <p id="refresh-text">Moves every date in the demo data forward so the latest day is today. All numbers and stories stay the same.</p>
+        <p class="dialog-note">Ends the voice call and clears the transcript, action items and decisions. Takes about a minute.</p>
+        <div class="dialog-actions">
+          <button value="cancel" type="submit" class="secondary">Cancel</button>
+          <button value="ok" type="submit">Refresh</button>
+        </div>
+      </form>
+    </dialog>
+    <audio id="remote-audio" autoplay></audio>
+    <script src="/vendor/vega.min.js"></script>
+    <script src="/vendor/vega-lite.min.js"></script>
+    <script src="/vendor/vega-interpreter.min.js"></script>
+    <script src="/vendor/vega-embed.min.js"></script>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

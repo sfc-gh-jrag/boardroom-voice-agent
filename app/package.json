@@ -1,0 +1,26 @@
+{
+  "name": "snowy-exec-room",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "Snowy: voice exec-room assistant (openai-gpt-live-1 + Cortex Agents). Based on gpt-live-agents-showcase (Apache-2.0).",
+  "type": "module",
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "dev": "tsx watch server/src/index.ts",
+    "build": "node server/vendor.mjs && tsc -p tsconfig.json",
+    "start": "node server/dist/index.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0",
+    "vega": "^5.33.1",
+    "vega-embed": "^6.29.0",
+    "vega-interpreter": "^1.2.1",
+    "vega-lite": "^5.23.0"
+  }
+}
