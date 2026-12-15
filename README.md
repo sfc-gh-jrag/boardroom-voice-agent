@@ -73,7 +73,7 @@ How to get an account enabled (the same route for a customer account and an SE d
 
 ## The 5-minute demo: six questions per room
 
-The app's **sample questions** panel lists exactly these six questions per room (click one to ask it), with the expected answer next to each.
+The app's **sample questions** panel lists exactly these six questions per room (click one to ask it), with the expected answer next to each. Click **Pop out** in that panel to open the questions in their own window: keep it on your laptop, share only the app window, and click a question there to ask it in the app.
 
 **Payer**
 

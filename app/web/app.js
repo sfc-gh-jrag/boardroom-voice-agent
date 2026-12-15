@@ -1180,6 +1180,21 @@ fetch("/questions.json")
   })
   .catch(() => undefined);
 
+// ---------- presenter window: the sample questions in their own window, off the shared screen ----------
+const presenter = new BroadcastChannel("snowy-presenter");
+const announceRoom = () => presenter.postMessage({ type: "room", domain, theme: document.documentElement.dataset.theme });
+presenter.onmessage = (e) => {
+  const m = e.data || {};
+  if (m.type === "hello") announceRoom();
+  // A question clicked in the presenter window is asked here, in the room it was listed for.
+  if (m.type === "ask" && typeof m.q === "string" && m.q.length <= 500 && (!m.domain || m.domain === domain)) askTyped(m.q);
+};
+window.addEventListener("snowy-theme", announceRoom);
+$("q-popout").onclick = () => {
+  openDrawer(null);
+  window.open(`/questions.html?domain=${domain}`, "snowy-presenter", "popup,width=520,height=760");
+};
+
 // ---------- voice ----------
 function iceGatheringComplete(pc) {
   if (pc.iceGatheringState === "complete") return Promise.resolve();
@@ -1846,6 +1861,7 @@ async function switchDomain(next) {
   if (next === domain) return;
   domain = next;
   localStorage.setItem("snowy-domain", domain);
+  announceRoom();
   // A domain switch is a new meeting: end the call and start a fresh session.
   clearRoom();
   await loadDomain();
