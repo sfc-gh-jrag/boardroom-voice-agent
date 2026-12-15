@@ -9,6 +9,7 @@ from their live spec, so the tool survives refreshes.
 """
 import argparse
 import json
+import os
 
 import snowflake.connector
 
@@ -36,7 +37,8 @@ def main() -> None:
     args = ap.parse_args()
     con = snowflake.connector.connect(connection_name=args.connection)
     cur = con.cursor(snowflake.connector.DictCursor)
-    cur.execute("USE ROLE ACCOUNTADMIN")
+    no_admin = os.environ.get("NO_ADMIN") == "1"  # run as the connection's own role, no grants
+    cur.execute("USE ROLE VOICE_ROOM_ROLE" if no_admin else "USE ROLE ACCOUNTADMIN")
     for agent, service in AGENTS.items():
         cur.execute(f"DESCRIBE AGENT {agent}")
         row = cur.fetchone()
@@ -51,7 +53,8 @@ def main() -> None:
         comment = (row["comment"] or "").replace("'", "''")
         assert "$$" not in json.dumps(spec)
         cur.execute(f"CREATE OR REPLACE AGENT {agent} COMMENT = '{comment}' FROM SPECIFICATION $$ {json.dumps(spec)} $$")
-        cur.execute(f"GRANT USAGE ON AGENT {agent} TO ROLE VOICE_ROOM_ROLE")
+        if not no_admin:
+            cur.execute(f"GRANT USAGE ON AGENT {agent} TO ROLE VOICE_ROOM_ROLE")
         print("updated", agent, "->", service)
     con.close()
 

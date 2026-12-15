@@ -9,6 +9,7 @@ page text comes from AI_PARSE_DOCUMENT, chunks from SPLIT_TEXT_RECURSIVE_CHARACT
 """
 import argparse
 import base64
+import os
 import re
 from pathlib import Path
 
@@ -18,6 +19,8 @@ import snowflake.connector
 ROOT = Path(__file__).parent
 DB, SCHEMA = "VOICE_EXEC_ROOM", "DOCS"
 APP_ROLE, WAREHOUSE = "VOICE_ROOM_ROLE", "VOICE_ROOM_WH"
+# NO_ADMIN=1: run as the connection's own role (it owns everything it creates), no grants.
+NO_ADMIN = os.environ.get("NO_ADMIN") == "1"
 DPI = 110
 
 
@@ -51,7 +54,8 @@ def main() -> None:
     cur = con.cursor()
     run = lambda sql, *b: cur.execute(sql, *b)
 
-    run("USE ROLE ACCOUNTADMIN")
+    run(f"USE ROLE {APP_ROLE}" if NO_ADMIN else "USE ROLE ACCOUNTADMIN")
+    run(f"USE WAREHOUSE {WAREHOUSE}")
     run(f"CREATE SCHEMA IF NOT EXISTS {DB}.{SCHEMA}")
     run(f"USE SCHEMA {DB}.{SCHEMA}")
     run("CREATE STAGE IF NOT EXISTS DOCS_STAGE DIRECTORY = (ENABLE = TRUE) ENCRYPTION = (TYPE = 'SNOWFLAKE_SSE')")
@@ -91,7 +95,7 @@ def main() -> None:
             f"WAREHOUSE = {WAREHOUSE} TARGET_LAG = '1 day' AS SELECT CHUNK_ID, DOC_ID, TITLE, PAGE_NO, CHUNK_TEXT FROM DOC_CHUNKS WHERE DOMAIN = '{domain}'")
         print("search service ready:", f"DOCS_SEARCH_{domain.upper()}")
 
-    for sql in (f"GRANT USAGE ON SCHEMA {DB}.{SCHEMA} TO ROLE {APP_ROLE}",
+    for sql in () if NO_ADMIN else (f"GRANT USAGE ON SCHEMA {DB}.{SCHEMA} TO ROLE {APP_ROLE}",
                 f"GRANT SELECT ON ALL TABLES IN SCHEMA {DB}.{SCHEMA} TO ROLE {APP_ROLE}",
                 f"GRANT USAGE ON CORTEX SEARCH SERVICE {DB}.{SCHEMA}.DOCS_SEARCH_PROVIDER TO ROLE {APP_ROLE}",
                 f"GRANT USAGE ON CORTEX SEARCH SERVICE {DB}.{SCHEMA}.DOCS_SEARCH_PAYER TO ROLE {APP_ROLE}"):

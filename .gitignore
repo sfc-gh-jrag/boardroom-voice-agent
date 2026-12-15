@@ -7,3 +7,4 @@ output/
 __pycache__/
 snowflake.log
 .DS_Store
+config.snowhouse.env
