@@ -224,6 +224,11 @@ async function quickRoute(svc: Services, rt: DomainRuntime, sessionId: string, q
     mark("router", "Route: Cortex Agent (documents)", { why: "asks what a policy, contract or procedure says" });
     return null;
   }
+  // ROUTING=agent: no live SQL paths. The full agent answers (with the conversation and the screen) and draws the chart.
+  if (svc.config.agentOnly) {
+    mark("router", "Route: Cortex Agent (agent-only routing)", { why: "ROUTING=agent" });
+    return null;
+  }
   // "What should we worry about?": the storylines as tiles, live from Snowflake, with the figures to say.
   // Only when no metric is named: "how are we doing on our MLR" is an MLR question.
   const overview = OVERVIEW.test(q.toLowerCase()) && !metricsNamed(q.toLowerCase(), domain) && metrics.ready ? await compose(metrics, sessionId, "show the storylines as tiles") : null;
@@ -406,6 +411,8 @@ async function withAgentChart(svc: Services, rt: DomainRuntime, sessionId: strin
   if (byAgent) return { ...answer, source: byAgent.source, canvas: byAgent.canvas };
   if (run) mark("chart", "Canvas composed by app", { why: run.canvasError ?? (run.canvasRaw ? "agent canvas rejected" : "no agent canvas") });
   if (!rt.metrics.ready) return answer;
+  // ROUTING=agent: no live SQL chart behind the agent's answer, just its text on screen.
+  if (svc.config.agentOnly) return { ...answer, canvas: agentCanvas(rt.metrics, sessionId, answer.text, null) };
   const spec = specFromQuestion(question, rt.domain);
   const block: ChartBlock | null = spec ? await chartBlock(rt.metrics, spec, "c-main").catch(() => null) : null;
   if (spec && block) {

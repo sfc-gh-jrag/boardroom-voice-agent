@@ -78,6 +78,12 @@ if [[ "$LOW_COST" == yes ]]; then
   perl -0pi -e 's/(  - name: HOST\n    value: 0\.0\.0\.0\n)/$1  - name: DATA_REFRESH\n    value: "off"\n  - name: WAREHOUSE_KEEPALIVE\n    value: "off"\n/' .build/app/app.yml
   grep -q "DATA_REFRESH" .build/app/app.yml || die "could not add the low-cost settings to app.yml"
 fi
+# ROUTING=agent: every data question goes to the Cortex Agent (no live SQL fast path or chart engine).
+ROUTING=${ROUTING:-}
+if [[ "$ROUTING" == agent ]]; then
+  perl -0pi -e 's/(  - name: HOST\n    value: 0\.0\.0\.0\n)/$1  - name: ROUTING\n    value: agent\n/' .build/app/app.yml
+  grep -q "name: ROUTING" .build/app/app.yml || die "could not add ROUTING to app.yml"
+fi
 [[ "$MODE" == "--render" ]] && { echo "Done. See .build/"; exit 0; }
 
 # --- 2. Preflight --------------------------------------------------------------

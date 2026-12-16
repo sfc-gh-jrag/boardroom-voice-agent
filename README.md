@@ -60,6 +60,7 @@ CONFIG=config.snowhouse.env ./deploy.sh
 - If the connection signs in through a browser (OAuth), run deploy.sh from your own terminal so the sign-in window can open.
 - `LOW_COST=yes`: no background compute besides the app. Refresh data is hidden and turned off on the server, the warehouse keep-alive is off, and search indexing is suspended once the documents are loaded (search still answers). The data stays at the date of the deploy.
 - `SHARE_WITH_ROLE=PUBLIC`: grants USAGE on the app and its schema (and on the database when your role can).
+- `ROUTING=agent`: every data question goes to the Cortex Agent, with no live SQL fast path, chart engine or storyline tiles. Answers are more considered but take about 15-20 s instead of about 2 s. Action items, wrap-up and opening cited documents work as before. Leave it unset for the default mixed routing.
 - Remove it with `CONFIG=config.snowhouse.env ./teardown.sh`: it drops only those three schemas.
 
 ## Voice model access (Private Preview)

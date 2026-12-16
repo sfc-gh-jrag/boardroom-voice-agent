@@ -38,6 +38,8 @@ export type Config = {
   dataRefresh: boolean;
   /** Keep the warehouse warm while a room is active. WAREHOUSE_KEEPALIVE=off turns it off. */
   warehouseKeepalive: boolean;
+  /** ROUTING=agent: every data question goes to the Cortex Agent (no live SQL fast path, chart engine or tiles). */
+  agentOnly: boolean;
 };
 
 export const SPCS_TOKEN_FILE = "/snowflake/session/token";
@@ -83,6 +85,7 @@ export function loadConfig(
     today: env.DEMO_TODAY?.trim() || "2026-12-04",
     dataRefresh: env.DATA_REFRESH?.trim().toLowerCase() !== "off",
     warehouseKeepalive: env.WAREHOUSE_KEEPALIVE?.trim().toLowerCase() !== "off",
+    agentOnly: env.ROUTING?.trim().toLowerCase() === "agent",
   };
 }
 

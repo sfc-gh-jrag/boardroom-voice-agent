@@ -264,6 +264,8 @@ body[data-orb="listening"] .wave, body[data-orb="speaking"] .wave { opacity: 1; 
 .hbtn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; position: relative; white-space: nowrap; }
 .hbtn svg { width: 18px; height: 18px; flex: none; }
 .hbtn[aria-pressed="true"], .hbtn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+a#logout { background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; text-decoration: none; }
+a#logout:hover { border-color: var(--accent); color: var(--accent); }
 .badge { min-width: 20px; height: 20px; border-radius: 10px; padding: 0 6px; background: #ff9f36; color: #0b1b2b; font-size: 12px; line-height: 20px; text-align: center; }
 .badge[hidden] { display: none; }
 .badge.flash { animation: badgeflash 0.6s ease 3; }
