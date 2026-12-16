@@ -686,8 +686,6 @@ export function createServer(svc: Services): http.Server {
       switch (route) {
         case "GET /api/config": {
           const rt = runtimeFor(svc, url.searchParams.get("domain"));
-          // ROUTING=agent: no live SQL preview; the screen waits for the agent's answer.
-          if (svc.config.agentOnly) return sendJson(res, 200, null);
           const d = rt.domain;
           return sendJson(res, 200, {
             domain: d.id,
@@ -756,6 +754,8 @@ export function createServer(svc: Services): http.Server {
           // Chart commands need the session's screen: /api/ask and /api/delegate handle them.
           const q = stripWake(url.searchParams.get("q") ?? "");
           const rt = runtimeFor(svc, url.searchParams.get("domain"));
+          // ROUTING=agent: no live SQL preview; the screen waits for the agent's answer.
+          if (svc.config.agentOnly) return sendJson(res, 200, null);
           // "What should we worry about?": the storylines as tiles, the same tiles the composer builds.
           if (OVERVIEW.test(q.toLowerCase()) && !metricsNamed(q.toLowerCase(), rt.domain) && rt.metrics.ready) {
             const tiles = await storylineKpis(rt.metrics, "sm");
