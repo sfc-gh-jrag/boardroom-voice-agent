@@ -686,6 +686,8 @@ export function createServer(svc: Services): http.Server {
       switch (route) {
         case "GET /api/config": {
           const rt = runtimeFor(svc, url.searchParams.get("domain"));
+          // ROUTING=agent: no live SQL preview; the screen waits for the agent's answer.
+          if (svc.config.agentOnly) return sendJson(res, 200, null);
           const d = rt.domain;
           return sendJson(res, 200, {
             domain: d.id,
