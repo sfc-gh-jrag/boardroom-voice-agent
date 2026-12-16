@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createThread, runAgent, type AgentMessage, type AgentRunCallbacks, type AgentRunResult, type AgentThread } from "./agent.js";
 import { authHeadersFor } from "./auth.js";
-import { authorChart, fitSpec, isAuthoringRequest, metricsNamed, retypeCustom, toCells, type CustomChart } from "./author.js";
+import { authorChart, isAuthoringRequest, metricsNamed, retypeCustom, type CustomChart } from "./author.js";
 import { BriefCache } from "./brief.js";
 import { loadConfig, loadDotEnv, type Config } from "./config.js";
 import { forSpeech, runDelegation, toAgentMessages, type DelegationEvent, type VoiceTurn } from "./delegation.js";
@@ -411,20 +411,8 @@ async function withAgentChart(svc: Services, rt: DomainRuntime, sessionId: strin
   if (byAgent) return { ...answer, source: byAgent.source, canvas: byAgent.canvas };
   if (run) mark("chart", "Canvas composed by app", { why: run.canvasError ?? (run.canvasRaw ? "agent canvas rejected" : "no agent canvas") });
   if (!rt.metrics.ready) return answer;
-  // ROUTING=agent: no live SQL behind the agent's answer. Without its own layout, the screen charts
-  // the agent's last query result (no extra query); a one-row answer shows as text.
-  if (svc.config.agentOnly) {
-    const hit = run ? [...run.sqlResults].reverse().find((r) => r.ok && r.columns.length >= 2 && r.rows.length > 1) : undefined;
-    if (sessionId && hit) {
-      const rows = toCells(hit.columns, hit.rows.slice(0, 500));
-      const chart: CustomChart = { kind: "custom", spec: fitSpec({}, hit.columns, rows, question, rt.domain), columns: hit.columns, rows };
-      mark("chart", "Chart from the agent's query result", { type: chart.spec.type, rows: rows.length });
-      rememberCustom(sessionId, question, chart);
-      const canvas = place(rt.domain, sessionId, customBlock(chart, question), placement(rt.domain, sessionId, question));
-      return { ...answer, chart, canvas };
-    }
-    return { ...answer, canvas: agentCanvas(rt.metrics, sessionId, answer.text, null) };
-  }
+  // ROUTING=agent: no app-built chart. Without the agent's own layout, its answer is shown on screen as text.
+  if (svc.config.agentOnly) return { ...answer, canvas: agentCanvas(rt.metrics, sessionId, answer.text, null, false) };
   const spec = specFromQuestion(question, rt.domain);
   const block: ChartBlock | null = spec ? await chartBlock(rt.metrics, spec, "c-main").catch(() => null) : null;
   if (spec && block) {

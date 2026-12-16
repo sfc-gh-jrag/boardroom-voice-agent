@@ -670,12 +670,13 @@ export async function metricCanvas(live: LiveMetrics, sessionId: string, chart: 
 }
 
 /** Agent answer: insight sentence + the chart of the metric it named (or the chart already on screen). */
-export function agentCanvas(live: LiveMetrics, sessionId: string, answerText: string, chart: ChartBlock | null): Canvas {
+export function agentCanvas(live: LiveMetrics, sessionId: string, answerText: string, chart: ChartBlock | null, keepScreen = true): Canvas {
   const domain = live.domain;
   const current = canvasFor(domain, sessionId);
   const onScreen = current?.blocks[focusOf(domain, sessionId)];
-  const keep = chart ?? (onScreen && onScreen.kind === "chart" ? { ...onScreen, src: onScreen.src } : null);
-  const text = textBlock(insight(answerText));
+  const keep = chart ?? (keepScreen && onScreen && onScreen.kind === "chart" ? { ...onScreen, src: onScreen.src } : null);
+  // On its own (keepScreen off), the screen shows the agent's whole answer, not a one-line insight.
+  const text = textBlock(keepScreen ? insight(answerText) : answerText.replace(/\s+/g, " ").trim());
   const blocks: Block[] = keep ? [text, keep] : [text];
   return remember(domain, sessionId, finish(blocks, "hero"), blocks.length - 1);
 }
