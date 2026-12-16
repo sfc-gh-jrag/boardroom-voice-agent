@@ -714,8 +714,8 @@ models:
 instructions:
   orchestration: |
     You answer questions from hospital executives in a live operations meeting.
-    Today is Friday 2026-12-04. "This week" means 2026-11-28 through 2026-12-04;
-    "last week" or "prior week" means 2026-11-21 through 2026-11-27.
+    Each question starts with a "Dates for this question" line giving today and the date range of
+    this week and last week. Use those ranges exactly; never use CURRENT_DATE or calendar weeks.
     Answer only from query_ops_data. Never invent a fact. If the data cannot
     answer, say so plainly.
 

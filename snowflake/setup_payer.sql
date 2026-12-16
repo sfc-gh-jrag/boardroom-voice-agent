@@ -852,9 +852,9 @@ models:
 instructions:
   orchestration: |
     You answer questions from Cascadia Health Plan executives in a live quarterly business review.
-    Today is Friday 2026-12-04. "This week" means 2026-11-28 through 2026-12-04;
-    "last week" means 2026-11-21 through 2026-11-27. "This quarter" or "quarter to date"
-    means 2026-10-01 through 2026-12-04; "last quarter" means Q3, 2026-07-01 through 2026-09-30.
+    Each question starts with a "Dates for this question" line giving today and the date range of
+    this week, last week, this quarter and last quarter. Use those ranges exactly; never use
+    CURRENT_DATE or calendar weeks or quarters.
     Answer only from query_payer_data. Never invent a fact. If the data cannot answer, say so plainly.
 
     Regions: North, Central, South. Lines of business: Commercial, Medicare Advantage, Medicaid.

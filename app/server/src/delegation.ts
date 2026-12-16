@@ -1,5 +1,6 @@
 import { AgentError, type AgentMessage, type AgentRunCallbacks, type AgentRunResult } from "./agent.js";
 import { errorText } from "./errors.js";
+import { periodsLine } from "./demoClock.js";
 
 /** One side of the spoken conversation, as the browser rebuilt it from transcript deltas. */
 export type VoiceTurn = { role: "user" | "assistant"; text: string };
@@ -80,10 +81,10 @@ export function toAgentMessages(turns: readonly VoiceTurn[], maxTurns = MAX_TURN
   // resolve instead of prompting a clarifying question.
   const said = windowed.slice(0, start).map((turn) => turn.text).join(" ");
   const context = [said && `Snowy earlier told the room: "${said}"`, screen && `The room screen currently shows: ${screen}`].filter(Boolean);
-  if (context.length) {
-    const first = messages[0].content[0];
-    first.text = `(Context: ${context.join(". ")}. Resolve words like "this" or "that week" against it.)\n${first.text}`;
-  }
+  const first = messages[0].content[0];
+  if (context.length) first.text = `(Context: ${context.join(". ")}. Resolve words like "this" or "that week" against it.)\n${first.text}`;
+  // The periods come from the demo clock with each question: the agent spec holds no dates.
+  first.text = `${periodsLine()}\n${first.text}`;
   return messages;
 }
 

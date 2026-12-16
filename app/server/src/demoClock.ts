@@ -32,6 +32,23 @@ export function daysBetween(a: string, b: string): number {
   return Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
 }
 
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/**
+ * The reporting periods for the agent, sent with every question so the agent spec holds no dates.
+ * Weeks are the seven days ending today; quarters move with the data, like every story in it.
+ */
+export function periodsLine(): string {
+  const t = state.today;
+  const day = WEEKDAYS[new Date(`${t}T12:00:00Z`).getUTCDay()];
+  return (
+    `Dates for this question: today is ${day} ${t}. "This week" is ${addDays(t, -6)} through ${t}; ` +
+    `"last week" or "prior week" is ${addDays(t, -13)} through ${addDays(t, -7)}. ` +
+    `"This quarter" or "quarter to date" is ${shifted("2026-10-01")} through ${t}; ` +
+    `"last quarter" (Q3) is ${shifted("2026-07-01")} through ${shifted("2026-09-30")}.`
+  );
+}
+
 /** Read DEMO_CLOCK. Keeps the last known clock if the table is missing, so an old setup still runs. */
 export async function loadClock(config: Config, auth: AuthFn): Promise<boolean> {
   const rows = await runSql(

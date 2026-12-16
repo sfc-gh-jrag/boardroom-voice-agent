@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createThread, runAgent, type AgentMessage, type AgentRunCallbacks, type AgentRunResult, type AgentThread } from "./agent.js";
 import { authHeadersFor } from "./auth.js";
-import { authorChart, isAuthoringRequest, metricsNamed, retypeCustom, type CustomChart } from "./author.js";
+import { authorChart, fitSpec, isAuthoringRequest, metricsNamed, retypeCustom, toCells, type CustomChart } from "./author.js";
 import { BriefCache } from "./brief.js";
 import { loadConfig, loadDotEnv, type Config } from "./config.js";
 import { forSpeech, runDelegation, toAgentMessages, type DelegationEvent, type VoiceTurn } from "./delegation.js";
@@ -18,7 +18,7 @@ import { LiveMetrics, parseIntent, touchActivity, withQueryLog, type QueryLog } 
 import { isActionRequest, isWrapUp, Room, SPEAKERS, speakerOf } from "./room.js";
 import type { AuthFn } from "./snowflake.js";
 import { mark, MAX_STREAMS_PER_SESSION, setSource, span, subscribe, traced, tracesFor, withTrace } from "./trace.js";
-import { clock, loadClock, refreshData } from "./demoClock.js";
+import { clock, loadClock, periodsLine, refreshData } from "./demoClock.js";
 import { pageImage, resolveCitations, type Citation } from "./documents.js";
 
 /** web/ sits two levels up from both server/src (dev) and server/dist (built). */
@@ -332,7 +332,7 @@ async function authored(svc: Services, rt: DomainRuntime, sessionId: string, que
   const where = placement(rt.domain, sessionId, question);
   let lastRun: AgentRunResult | undefined;
   const ask = async (text: string) => {
-    const message: AgentMessage = { role: "user", content: [{ type: "text", text }] };
+    const message: AgentMessage = { role: "user", content: [{ type: "text", text: `${periodsLine()}\n${text}` }] };
     lastRun = await runOnThread(svc, rt, sessionId, message, [message], {});
     return lastRun;
   };
@@ -411,8 +411,20 @@ async function withAgentChart(svc: Services, rt: DomainRuntime, sessionId: strin
   if (byAgent) return { ...answer, source: byAgent.source, canvas: byAgent.canvas };
   if (run) mark("chart", "Canvas composed by app", { why: run.canvasError ?? (run.canvasRaw ? "agent canvas rejected" : "no agent canvas") });
   if (!rt.metrics.ready) return answer;
-  // ROUTING=agent: no live SQL chart behind the agent's answer, just its text on screen.
-  if (svc.config.agentOnly) return { ...answer, canvas: agentCanvas(rt.metrics, sessionId, answer.text, null) };
+  // ROUTING=agent: no live SQL behind the agent's answer. Without its own layout, the screen charts
+  // the agent's last query result (no extra query); a one-row answer shows as text.
+  if (svc.config.agentOnly) {
+    const hit = run ? [...run.sqlResults].reverse().find((r) => r.ok && r.columns.length >= 2 && r.rows.length > 1) : undefined;
+    if (sessionId && hit) {
+      const rows = toCells(hit.columns, hit.rows.slice(0, 500));
+      const chart: CustomChart = { kind: "custom", spec: fitSpec({}, hit.columns, rows, question, rt.domain), columns: hit.columns, rows };
+      mark("chart", "Chart from the agent's query result", { type: chart.spec.type, rows: rows.length });
+      rememberCustom(sessionId, question, chart);
+      const canvas = place(rt.domain, sessionId, customBlock(chart, question), placement(rt.domain, sessionId, question));
+      return { ...answer, chart, canvas };
+    }
+    return { ...answer, canvas: agentCanvas(rt.metrics, sessionId, answer.text, null) };
+  }
   const spec = specFromQuestion(question, rt.domain);
   const block: ChartBlock | null = spec ? await chartBlock(rt.metrics, spec, "c-main").catch(() => null) : null;
   if (spec && block) {
@@ -502,7 +514,8 @@ function threadMessage(turns: readonly VoiceTurn[], question: string, screen: st
   for (let i = turns.length - 1; i >= 0; i -= 1) if (turns[i].role === "assistant" && turns[i].text.trim()) { said = turns[i].text.trim(); break; }
   const context = [said && `Snowy just told the room: "${said}"`, screen && `The room screen shows: ${screen}`].filter(Boolean);
   const text = context.length ? `(Context: ${context.join(". ")}. Resolve "this" or "that week" against it.)\n${question}` : question;
-  return { role: "user", content: [{ type: "text", text: `${text}\n\n${CANVAS_ASK}` }] };
+  // The periods come from the demo clock with each question: the agent spec holds no dates.
+  return { role: "user", content: [{ type: "text", text: `${periodsLine()}\n${text}\n\n${CANVAS_ASK}` }] };
 }
 
 async function runOnThread(
