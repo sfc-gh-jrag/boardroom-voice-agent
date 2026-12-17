@@ -332,7 +332,7 @@ async function authored(svc: Services, rt: DomainRuntime, sessionId: string, que
   const where = placement(rt.domain, sessionId, question);
   let lastRun: AgentRunResult | undefined;
   const ask = async (text: string) => {
-    const message: AgentMessage = { role: "user", content: [{ type: "text", text: `${periodsLine()}\n${text}` }] };
+    const message: AgentMessage = { role: "user", content: [{ type: "text", text: `${periodsLine()}${sessionId ? ` Room session: ${sessionId}.` : ""}\n${text}` }] };
     lastRun = await runOnThread(svc, rt, sessionId, message, [message], {});
     return lastRun;
   };
@@ -407,6 +407,14 @@ async function withAgentChart(svc: Services, rt: DomainRuntime, sessionId: strin
     if (citations.length) answer = { ...answer, citations };
   }
   if (sessionId && answer.citations?.length) rememberCitations(rt, sessionId, answer.citations as Citation[]);
+  // The agent logged an action item with its tool: the Actions panel and wrap-up read it from ACTION_ITEMS.
+  if (sessionId && run?.toolTypes.some((t) => t === "generic" || t === "log_action_item")) {
+    const actions = await svc.room.syncActions(sessionId).catch((error) => {
+      log("warn", "Action items not reloaded", { error: errorText(error).slice(0, 200) });
+      return null;
+    });
+    if (actions) mark("roomdb", "Action item logged by agent", { actions: actions.length });
+  }
   const byAgent = run ? agentScreen(rt, sessionId, run, question, answer.text, SPECIAL.test(question)) : null;
   if (byAgent) return { ...answer, source: byAgent.source, canvas: byAgent.canvas };
   if (run) mark("chart", "Canvas composed by app", { why: run.canvasError ?? (run.canvasRaw ? "agent canvas rejected" : "no agent canvas") });
@@ -497,13 +505,14 @@ function agentScreen(rt: DomainRuntime, sessionId: string, run: AgentRunResult, 
   return { canvas, source: canvas.blocks.some((b) => b.kind === "vega") ? "data_to_chart" : "agent", how };
 }
 
-function threadMessage(turns: readonly VoiceTurn[], question: string, screen: string): AgentMessage {
+function threadMessage(turns: readonly VoiceTurn[], question: string, screen: string, sessionId = ""): AgentMessage {
   let said = "";
   for (let i = turns.length - 1; i >= 0; i -= 1) if (turns[i].role === "assistant" && turns[i].text.trim()) { said = turns[i].text.trim(); break; }
   const context = [said && `Snowy just told the room: "${said}"`, screen && `The room screen shows: ${screen}`].filter(Boolean);
   const text = context.length ? `(Context: ${context.join(". ")}. Resolve "this" or "that week" against it.)\n${question}` : question;
   // The periods come from the demo clock with each question: the agent spec holds no dates.
-  return { role: "user", content: [{ type: "text", text: `${periodsLine()}\n${text}\n\n${CANVAS_ASK}` }] };
+  // The room session id lets the agent's log_action_item tool file the action under this meeting.
+  return { role: "user", content: [{ type: "text", text: `${periodsLine()}${sessionId ? ` Room session: ${sessionId}.` : ""}\n${text}\n\n${CANVAS_ASK}` }] };
 }
 
 async function runOnThread(
@@ -601,7 +610,7 @@ async function handleDelegate(svc: Services, req: http.IncomingMessage, res: htt
       return;
     }
     const voiceTurns = turns.map((t) => ({ ...t, text: t.role === "user" ? stripWake(t.text) : t.text }));
-    const single = threadMessage(voiceTurns, lastUserText(voiceTurns), screen);
+    const single = threadMessage(voiceTurns, lastUserText(voiceTurns), screen, sessionId);
     await runDelegation(
       voiceTurns,
       (messages, callbacks, signal) => runOnThread(svc, rt, sessionId, single, messages, callbacks, signal),
@@ -641,7 +650,7 @@ async function handleAsk(svc: Services, req: http.IncomingMessage, res: http.Ser
     const quick = await quickAnswer(svc, rt, sessionId, q, screen);
     if (quick) return sendJson(res, 200, quick);
     const messages = toAgentMessages([...history, { role: "user", text: stripWake(q) }], undefined, screen);
-    const answer = await agentAnswer(svc, rt, sessionId, threadMessage(history, stripWake(q), screen), messages);
+    const answer = await agentAnswer(svc, rt, sessionId, threadMessage(history, stripWake(q), screen, sessionId), messages);
     sendJson(res, 200, await withAgentChart(svc, rt, sessionId, stripWake(q), answer));
   });
 }

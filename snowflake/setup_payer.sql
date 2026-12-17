@@ -872,6 +872,11 @@ instructions:
     this list: histogram, box plot, sankey, area, combo, waterfall, funnel, map;
     otherwise never create charts. The answer is spoken.
     All data is synthetic. Do not give clinical or legal advice.
+
+    Action items. To assign, log, record or track an action, call log_action_item with the room
+    session id from the question, the owner, the action and the due date, then confirm the owner,
+    task and due date in one sentence. Never say an action is logged unless the tool returned an id;
+    never say you cannot log actions.
   response: |
     Your answer is read aloud. Write plain spoken prose.
     - Two to four short sentences. Lead with the answer and the time period.
@@ -891,7 +896,25 @@ tools:
       type: "data_to_chart"
       name: "data_to_chart"
       description: "Build a chart only for histogram, box plot, sankey, area, combo, waterfall, funnel or map requests."
+  - tool_spec:
+      type: "generic"
+      name: "log_action_item"
+      description: "Record an action item from the meeting in the room tracker: who owns it, what they will do and the due date. Use it whenever someone asks to assign, log, record, capture or track an action, task or follow-up."
+      input_schema:
+        type: object
+        properties:
+          session_id: { type: string, description: "The room session id given with the question (Room session: ...). Copy it exactly." }
+          owner: { type: string, description: "Who owns the action, as a role or name, for example Chief Medical Officer." }
+          item: { type: string, description: "The action to take, as one short imperative sentence." }
+          due_date: { type: string, description: "Due date as YYYY-MM-DD, worked out from today in the dates line. If none was said, use seven days after today." }
+        required: [session_id, owner, item, due_date]
 tool_resources:
+  log_action_item:
+    type: "procedure"
+    identifier: "VOICE_EXEC_ROOM.OPS.CREATE_ACTION_ITEM"
+    execution_environment:
+      type: "warehouse"
+      warehouse: "VOICE_ROOM_WH"
   query_payer_data:
     semantic_view: "VOICE_EXEC_ROOM.PAYER.PAYER_OPS_SV"
     execution_environment:

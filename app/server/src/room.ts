@@ -74,6 +74,14 @@ export class Room {
     return this.actions.get(sessionId) ?? [];
   }
 
+  /** Reload a session's action items from ACTION_ITEMS, e.g. after the agent logged one with its tool. */
+  async syncActions(sessionId: string): Promise<ActionItem[]> {
+    const rows = await runSql(this.config, this.auth, `SELECT ACTION_ID, OWNER, ITEM, TO_VARCHAR(DUE_DATE, 'YYYY-MM-DD') FROM ${this.s}.ACTION_ITEMS WHERE SESSION_ID = ? ORDER BY CREATED_AT`, binds(sessionId));
+    const list: ActionItem[] = rows.map((r) => ({ actionId: r[0] ?? null, owner: String(r[1] ?? ""), item: String(r[2] ?? ""), dueDate: String(r[3] ?? "") }));
+    this.actions.set(sessionId, list);
+    return list;
+  }
+
   transcriptFor(sessionId: string): Turn[] {
     return this.transcripts.get(sessionId) ?? [];
   }
