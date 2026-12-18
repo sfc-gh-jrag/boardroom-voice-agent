@@ -414,6 +414,7 @@ async function withAgentChart(svc: Services, rt: DomainRuntime, sessionId: strin
       return null;
     });
     if (actions) mark("roomdb", "Action item logged by agent", { actions: actions.length });
+    if (actions) answer = { ...answer, actions };
   }
   const byAgent = run ? agentScreen(rt, sessionId, run, question, answer.text, SPECIAL.test(question)) : null;
   if (byAgent) return { ...answer, source: byAgent.source, canvas: byAgent.canvas };

@@ -22,6 +22,8 @@ export type DelegationEvent =
       /** The chart spec now on screen (chart commands and answers about one metric). */
       spec?: unknown;
       action?: unknown;
+      /** The session's action items after the agent logged one with its tool. */
+      actions?: unknown[];
       wrapup?: unknown;
       /** The room screen as Snowy composed it: {layout, blocks}. */
       canvas?: unknown;

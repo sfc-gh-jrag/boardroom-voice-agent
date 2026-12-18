@@ -1070,6 +1070,11 @@ function render(answer) {
   if (answer.canvas) showCanvas(answer.canvas);
   else if (answer.chart) showChart(answer.chart);
   if (answer.action) addActionItem(answer.action);
+  // The agent logged action items with its own tool: add any the panel doesn't show yet.
+  if (answer.actions?.length) {
+    const known = new Set([...ui.actions.querySelectorAll("li:not(.empty) div:nth-child(2)")].map((n) => n.textContent.toLowerCase()));
+    for (const a of answer.actions) if (!known.has(String(a.item).toLowerCase())) addActionItem(a);
+  }
   if (answer.wrapup) showWrapup(answer.wrapup);
   // "Open the contract" / "page two" / "close it": Snowy drives the page viewer. Any other answer closes it,
   // so the room sees the new screen.
