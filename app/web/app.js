@@ -56,6 +56,7 @@ const ui = {
   ask: $("ask"),
   q: $("q"),
   speak: $("speak"),
+  guide: $("guide"),
   actions: $("actions"),
   wrapup: $("wrapup"),
   decisionsWrap: $("decisions-wrap"),
@@ -1082,6 +1083,89 @@ function render(answer) {
   else if ($("doc-dialog").open) $("doc-dialog").close();
 }
 
+// ---------- Snowy points: she glides beside the block she is talking about ----------
+const guide = (() => {
+  const STOP = new Set("the and for that this with from are was were has have had our your their its into over than then they them what which when where will would about there here just more most also only been being very each such these those".split(" "));
+  const words = (t) => String(t).toLowerCase().match(/[a-z][a-z-]{2,}|\d[\d,.]*%?/g) ?? [];
+  const num = (w) => (/^\d/.test(w) ? w.replace(/,/g, "").replace(/[.,]$/, "").replace(/\.0+(?=%?$)/, "") : null);
+  let home = null;
+  let done = 0;
+  let timers = [];
+  /** The block a sentence is about: numbers count 3, words 1; it needs a number or two words. */
+  function match(sentence) {
+    const said = words(sentence).filter((w) => !STOP.has(w));
+    if (!said.length) return null;
+    let best = null;
+    let bestScore = 0;
+    for (const n of ui.canvas.querySelectorAll(".blk[data-id]")) {
+      if (!n.dataset.id || n.classList.contains("welcome")) continue;
+      const have = new Set(words(n.textContent).map((w) => num(w) ?? w));
+      let score = 0;
+      for (const w of new Set(said)) if (have.has(num(w) ?? w)) score += num(w) ? 3 : 1;
+      if (score > bestScore) [best, bestScore] = [n, score];
+    }
+    return bestScore >= 2 ? best : null;
+  }
+  function moveTo(n) {
+    const m = $("mascot");
+    if (!m || !ui.guide.checked || m.classList.contains("dragging")) return;
+    for (const p of ui.canvas.querySelectorAll(".blk.pointed")) if (p !== n) p.classList.remove("pointed");
+    n.classList.add("pointed");
+    // Measure from home (guide offset removed), then stand at the block's lower-right corner, on screen.
+    const gx = parseFloat(m.style.getPropertyValue("--gx")) || 0;
+    const gy = parseFloat(m.style.getPropertyValue("--gy")) || 0;
+    const r = m.getBoundingClientRect();
+    const left = r.left - gx;
+    const top = r.top - gy;
+    const b = n.getBoundingClientRect();
+    const x = Math.min(Math.max(b.right - r.width * 0.75, 0), window.innerWidth - r.width) - left;
+    const y = Math.min(Math.max(b.bottom - r.height * 0.85, 0), window.innerHeight - r.height) - top;
+    m.style.setProperty("--gx", `${Math.round(x)}px`);
+    m.style.setProperty("--gy", `${Math.round(y)}px`);
+    clearTimeout(home);
+  }
+  function goHome(afterMs = 0) {
+    clearTimeout(home);
+    home = setTimeout(() => {
+      const m = $("mascot");
+      m?.style.setProperty("--gx", "0px");
+      m?.style.setProperty("--gy", "0px");
+      for (const p of ui.canvas.querySelectorAll(".blk.pointed")) p.classList.remove("pointed");
+    }, afterMs);
+  }
+  const sentences = (t) => String(t).match(/[^.!?]+(?:[.!?]+(?=\s|$)|$)/g) ?? [];
+  return {
+    /** A whole answer (typed): step through its sentences at roughly speaking pace. */
+    walk(text) {
+      timers.forEach(clearTimeout);
+      timers = [];
+      if (!ui.guide.checked) return;
+      let at = 300;
+      for (const s of sentences(text)) {
+        timers.push(setTimeout(() => { const n = match(s); if (n) moveTo(n); }, at));
+        at += 400 + s.length * 55;
+      }
+      timers.push(setTimeout(() => goHome(), at + 2500));
+    },
+    /** Streaming speech (voice): point on each sentence as it completes. */
+    stream(buffer) {
+      if (!ui.guide.checked) return;
+      const all = sentences(buffer);
+      const complete = /[.!?]\s*$/.test(buffer) ? all.length : all.length - 1;
+      if (complete < done) done = 0;
+      for (; done < complete; done++) { const n = match(all[done]); if (n) moveTo(n); }
+      goHome(5000);
+    },
+    reset() { done = 0; },
+    goHome,
+  };
+})();
+ui.guide.checked = localStorage.getItem("snowy-guide") !== "off";
+ui.guide.addEventListener("change", () => {
+  localStorage.setItem("snowy-guide", ui.guide.checked ? "on" : "off");
+  if (!ui.guide.checked) guide.goHome();
+});
+
 // ---------- typed fallback ----------
 function speakAloud(text) {
   if (!ui.speak.checked || !("speechSynthesis" in window)) return;
@@ -1119,6 +1203,7 @@ async function askTyped(q) {
     persist("Snowy", answer.text);
     turns.push({ role: "assistant", text: answer.text });
     speakAloud(answer.text);
+    guide.walk(answer.text);
   } catch (error) {
     ui.answer.classList.remove("thinking");
     ui.answer.textContent = "Sorry, I couldn't reach the data just now.";
@@ -1361,7 +1446,8 @@ class VoiceCall {
       case EVENTS.outputDelta:
         if (!this.buffer.assistant) archLocal("speakers", "Snowy speaking (model audio)");
         setOrb("speaking", 1800);
-        return this.delta("assistant", event.delta);
+        this.delta("assistant", event.delta);
+        return guide.stream(this.buffer.assistant);
       case EVENTS.delegationCreated:
         archLocal("model", "Delegation created", { delegationId: event.delegation?.id });
         return void this.onDelegation(event.delegation ?? {});
@@ -1392,6 +1478,7 @@ class VoiceCall {
     clearTimeout(this.timers[side]);
     const text = this.buffer[side].trim();
     this.buffer[side] = "";
+    if (side === "assistant") guide.reset();
     const line = this.partials[side];
     this.partials[side] = null;
     if (!text) return line?.remove();
@@ -1897,6 +1984,8 @@ loadDomain();
   let start = null;
   m.addEventListener("pointerdown", (e) => {
     if (e.button !== 0) return;
+    m.style.setProperty("--gx", "0px");
+    m.style.setProperty("--gy", "0px");
     start = { px: e.clientX, py: e.clientY, x: off.x, y: off.y };
     m.setPointerCapture(e.pointerId);
     m.classList.add("dragging");

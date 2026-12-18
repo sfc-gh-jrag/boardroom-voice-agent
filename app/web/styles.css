@@ -481,3 +481,8 @@ a#logout:hover { border-color: var(--accent); color: var(--accent); }
 .mascot { cursor: grab; touch-action: none; user-select: none; position: relative; z-index: 50; }
 .mascot.dragging { cursor: grabbing; }
 .mascot.dragging svg { filter: drop-shadow(0 10px 18px rgba(0, 30, 60, 0.35)); }
+/* Snowy points: she glides beside the block she is talking about (translate stacks on the drag offset) */
+.mascot { translate: var(--gx, 0px) var(--gy, 0px); transition: translate 0.9s cubic-bezier(0.45, 0, 0.2, 1); }
+.mascot.dragging { transition: none; }
+.blk.pointed { outline: 3px solid rgba(41, 181, 232, 0.55); outline-offset: 4px; transition: outline-color 0.4s; }
+@media (prefers-reduced-motion: reduce) { .mascot { transition: none; } }
